@@ -14,6 +14,7 @@ from legacy2mcp.analysis.analyzers.base import Analyzer, FileResult, Mount
 from legacy2mcp.analysis.analyzers.cfml.analyzer import CFMLAnalyzer
 from legacy2mcp.analysis.analyzers.cpp import analyzer as cpp
 from legacy2mcp.analysis.analyzers.cpp.analyzer import CppAnalyzer
+from legacy2mcp.analysis.analyzers.delphi.analyzer import DelphiAnalyzer
 from legacy2mcp.analysis.analyzers.elixir import analyzer as elixir
 from legacy2mcp.analysis.analyzers.elixir.analyzer import ElixirAnalyzer
 from legacy2mcp.analysis.analyzers.fortran import analyzer as fortran
@@ -44,7 +45,7 @@ from legacy2mcp.analysis.analyzers.vbnet.analyzer import VBnetAnalyzer
 def default_analyzers() -> list[Analyzer]:
     analyzers: list[Analyzer] = [
         PythonAnalyzer(), PLSQLAnalyzer(), TSQLAnalyzer(), CFMLAnalyzer(), AspAnalyzer(), VBnetAnalyzer(),
-        Vb6Analyzer(), AblAnalyzer(), RpgAnalyzer(),
+        Vb6Analyzer(), AblAnalyzer(), RpgAnalyzer(), DelphiAnalyzer(),
     ]
     if javascript.available():
         analyzers.append(javascript.JavaScriptAnalyzer())
@@ -77,6 +78,7 @@ __all__ = [
     "AspAnalyzer",
     "CFMLAnalyzer",
     "CppAnalyzer",
+    "DelphiAnalyzer",
     "ElixirAnalyzer",
     "FileResult",
     "FortranAnalyzer",
