@@ -15,11 +15,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `ADDJOBSCDE`/`SBMJOB` (`scheduled_job`), native DB2 for i file ops, free-
   and fixed-format `EXEC SQL`, `QSYS2.HTTP_*`, IFS writes, and static/dynamic
   `CALL` targets.
+- **Apple Health adapter (`type: apple_health`)** (#594). `legacy2mcp init
+  export.zip` (or the `export.xml` inside it) turns an iPhone Health export into
+  four read-only tools: `<id>_describe`, `<id>_records`, `<id>_average` and
+  `<id>_workouts`. The export is streamed with `defusedxml`'s `iterparse` and each
+  processed element is dropped, so a multi-gigabyte export stays flat in memory.
+  Every value keeps the unit the export states for it, `types` is an explicit
+  allowlist, and nothing leaves the machine.
 - **TN5250 adapter (`type: tn5250`)** (#123). Allowlisted IBM i screen flows
   become typed MCP tools with TLS by default, explicit write gating, hidden
   field protection and environment-sourced credentials. The in-repo client is
-  limited to 24x80 / CCSID 37 and a fail-closed WTD subset: screens with
-  protected or numeric-only fields are refused for now. PUB400 IBM i 7.5 was
+  limited to 24x80 / CCSID 37 and a fail-closed WTD subset. Protected and
+  numeric-only fields are supported; other field formats, such as signed numeric
+  and right-adjusted fields, are refused for now. PUB400 IBM i 7.5 was
   checked at the sign-on screen only; input and audited flow behavior were
   tested offline against a loopback host.
 
@@ -69,7 +77,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   (`.dfm`, `.lfm`, `.fmx`, text or binary). Form events, `message` methods and
   WebBroker actions become flows, and SQL is followed from the form file and through
   the code. A stored procedure, SQL that can't be followed or a call into a missing
-  unit is reported for review. DataSnap and RAD Server are not covered yet.
+  unit is reported for review.
+
+- **`analyze` reads DataSnap and RAD Server** (#71): the methods of a DataSnap server class
+  and the resources of RAD Server become HTTP routes, with the URL that Delphi makes from
+  the names and attributes. Components that write without any code
+  (`TEMSDataSetResource`, `TEMSFileResource`, `TDataSetProvider`) are listed as writes, and a
+  DataSnap login check that accepts everyone is not counted as a check. A route, also one
+  of WebBroker, that changes a dataset in memory of another module is now a write.
 
 ### Changed
 - **Snowflake sessions ignore secondary roles** (#94): the database adapter runs
@@ -78,6 +93,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   grant to the role in the DSN.
 
 ### Fixed
+- **REST text responses stay text** (#704): only missing,
+  `application/json` and `+json` Content-Types are parsed as JSON, so
+  `text/plain`, `text/html`, `text/csv` and other non-JSON bodies keep
+  their type (`1.10` and `true` stay text). HTML stripping now checks
+  the parsed media type, not the whole header.
 - **`analyze` classifies kombu producer publishes as queue writes** (#677).
   `producer.publish(...)` on a `Producer` variable, a `conn.Producer()` factory,
   or a `producers[...].acquire()` pool now records a `queue` write, with the
@@ -154,6 +174,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   README's images use absolute URLs so they also show on PyPI.
 
 ### Fixed
+- **`init` names the right adapter for an LDAP, Redis, AMQP or (S)FTP URL in an
+  env var** (#694). `legacy2mcp init LDAP_URL` used to call an `ldaps://` value
+  an unrecognised database and suggest `--db-dialect`; it now says which
+  adapter takes that URL (`ldap`, `redis`, `queue` or `file_drop`), the
+  `url_env` line to add, and the docs page.
 - **A `sqlite:` URL works as the connection string**. `SHOP_DB=sqlite:////tmp/db/shop.db`
   was detected as SQLite and then failed with `OperationalError`, because the URL was
   opened as a file path. `sqlite:////abs.db`, `sqlite:///relative.db` and
