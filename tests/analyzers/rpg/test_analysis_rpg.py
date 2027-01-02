@@ -181,4 +181,35 @@ end-proc;
         "decl.sqlrpgle",
         "**free\nexec sql DECLARE c CURSOR FOR SELECT * FROM ORDERS;\n",
     )
-    assert decl.module.functions[0].side_effects == []
+    assert [(e.kind, e.op, e.detail) for e in decl.module.functions[0].side_effects] == [
+        ("db", "read", "ORDERS")
+    ]
+
+
+def test_cursor_read_stays_read_only(tmp_path):
+    (tmp_path / "cursor.sqlrpgle").write_text(
+        """**free
+dcl-proc ReadOrders export;
+  dcl-pi *n;
+  end-pi;
+  exec sql DECLARE C1 CURSOR FOR SELECT * FROM ORDERS;
+  exec sql OPEN C1;
+  exec sql FETCH C1 INTO :x;
+  exec sql CLOSE C1;
+  exec sql COMMIT;
+  exec sql ROLLBACK;
+  exec sql GET DIAGNOSTICS :n = ROW_COUNT;
+  exec sql SET :x = 1;
+  exec sql VALUES :x INTO :y;
+end-proc;
+""",
+        encoding="utf-8",
+    )
+    analysis = run_analysis(tmp_path)
+    by_name = {flow.entry_name: flow for flow in analysis.flows}
+    assert by_name["ReadOrders"].risk == "read_only"
+    effects = [
+        (e.kind, e.op, e.detail)
+        for e in analysis.modules[0].functions[0].side_effects
+    ]
+    assert effects == [("db", "read", "ORDERS")]

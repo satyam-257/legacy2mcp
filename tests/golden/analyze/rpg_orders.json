@@ -2,12 +2,12 @@
   "schema_version": "1",
   "project": "rpg_orders",
   "summary": {
-    "files": 4,
-    "lines": 64,
+    "files": 5,
+    "lines": 84,
     "languages": {
       "rpg": {
-        "files": 4,
-        "lines": 64
+        "files": 5,
+        "lines": 84
       }
     },
     "frameworks": [
@@ -15,28 +15,72 @@
       "ibmi_rpg",
       "ibmi_scheduler"
     ],
-    "entry_points": 6,
-    "functions": 7,
+    "entry_points": 7,
+    "functions": 8,
     "side_effects": {
-      "db": 7,
+      "db": 8,
       "http_out": 1,
       "process": 2
     },
-    "flows": 6,
+    "flows": 7,
     "risk": {
-      "read_only": 1,
+      "read_only": 2,
       "low_risk_write": 4,
       "high_risk": 1
     }
   },
   "scan": {
-    "included_files": 4,
+    "included_files": 5,
     "excluded": {},
     "ignore_files": [],
     "exclude_patterns": [],
     "notes": []
   },
   "modules": [
+    {
+      "path": "cursor_read.sqlrpgle",
+      "language": "rpg",
+      "name": "cursor_read",
+      "lines": 20,
+      "imports": {},
+      "exports": {},
+      "functions": [
+        {
+          "qualname": "read_orders_by_cursor",
+          "line": 6,
+          "end_line": 20,
+          "params": [
+            {
+              "name": "order_id",
+              "type": "char(10)",
+              "required": true,
+              "location": null
+            }
+          ],
+          "decorators": [
+            "export"
+          ],
+          "calls": [],
+          "side_effects": [
+            {
+              "kind": "db",
+              "op": "read",
+              "call": "EXEC SQL DECLARE CURSOR",
+              "line": 13,
+              "detail": "ORDERS",
+              "verb": "select"
+            }
+          ],
+          "docstring": "",
+          "is_async": false,
+          "http_methods": [],
+          "call_sites": {},
+          "method_branches": []
+        }
+      ],
+      "classes": [],
+      "parse_error": null
+    },
     {
       "path": "nightly.clle",
       "language": "rpg",
@@ -444,6 +488,25 @@
         }
       ],
       "middleware": []
+    },
+    {
+      "kind": "stored_procedure",
+      "framework": "ibmi_rpg",
+      "handler": "cursor_read.sqlrpgle::read_orders_by_cursor",
+      "file": "cursor_read.sqlrpgle",
+      "line": 6,
+      "name": "read_orders_by_cursor",
+      "method": null,
+      "path": null,
+      "params": [
+        {
+          "name": "order_id",
+          "type": "char(10)",
+          "required": true,
+          "location": null
+        }
+      ],
+      "middleware": []
     }
   ],
   "graph": {
@@ -500,6 +563,11 @@
       }
     ],
     "data_edges": [
+      {
+        "function": "cursor_read.sqlrpgle::read_orders_by_cursor",
+        "resource": "db:ORDERS",
+        "op": "read"
+      },
       {
         "function": "nightly.clle::nightly",
         "resource": "process:NIGHTLY",
@@ -1025,6 +1093,57 @@
       "authenticated": null,
       "middleware": [],
       "truncated": false
+    },
+    {
+      "id": "read-orders-by-cursor",
+      "name": "read_orders_by_cursor",
+      "entry_kind": "stored_procedure",
+      "entry_name": "read_orders_by_cursor",
+      "handler": "cursor_read.sqlrpgle::read_orders_by_cursor",
+      "framework": "ibmi_rpg",
+      "method": null,
+      "path": null,
+      "description": "",
+      "steps": [
+        {
+          "order": 1,
+          "depth": 0,
+          "kind": "enter",
+          "function": "cursor_read.sqlrpgle::read_orders_by_cursor",
+          "line": 6,
+          "label": "read_orders_by_cursor -> read_orders_by_cursor",
+          "effect_kind": null,
+          "op": null,
+          "resource": null,
+          "risk": "read_only"
+        },
+        {
+          "order": 2,
+          "depth": 0,
+          "kind": "effect",
+          "function": "cursor_read.sqlrpgle::read_orders_by_cursor",
+          "line": 13,
+          "label": "reads ORDERS",
+          "effect_kind": "db",
+          "op": "read",
+          "resource": "db:ORDERS",
+          "risk": "read_only"
+        }
+      ],
+      "functions": [
+        "cursor_read.sqlrpgle::read_orders_by_cursor"
+      ],
+      "resources": [
+        {
+          "resource": "db:ORDERS",
+          "op": "read"
+        }
+      ],
+      "risk": "read_only",
+      "reasons": [],
+      "authenticated": null,
+      "middleware": [],
+      "truncated": false
     }
   ],
   "tools": [
@@ -1107,6 +1226,31 @@
       },
       "notes": [],
       "source": "rules"
+    },
+    {
+      "name": "read_orders_by_cursor",
+      "flow_id": "read-orders-by-cursor",
+      "description": "Stored procedure read_orders_by_cursor.",
+      "risk": "read_only",
+      "safe": true,
+      "include": true,
+      "exposable": true,
+      "method": null,
+      "path": null,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "order_id"
+        ]
+      },
+      "notes": [],
+      "source": "rules"
     }
   ],
   "orchestration": {
@@ -1125,7 +1269,7 @@
         "id": "operations-agent",
         "name": "Operations agent",
         "role": "operations",
-        "description": "Knows the 6 background flow(s) (scheduled jobs, queue consumers, CLI commands) so other agents can explain delayed effects. It has no tools; these flows aren't exposed directly.",
+        "description": "Knows the 7 background flow(s) (scheduled jobs, queue consumers, CLI commands) so other agents can explain delayed effects. It has no tools; these flows aren't exposed directly.",
         "domain": "operations",
         "flows": [
           "cancel-order",
@@ -1133,7 +1277,8 @@
           "get-order",
           "nightly",
           "nightly-job",
-          "orders-dsp"
+          "orders-dsp",
+          "read-orders-by-cursor"
         ],
         "tool_flows": [],
         "risk": "high_risk"
@@ -1148,12 +1293,13 @@
       {
         "id": "phase-1",
         "name": "Phase 1: Read-only tools",
-        "summary": "Expose 1 read-only tool(s) through `legacy2mcp generate`. Agents can look things up but change nothing; every call is schema-validated and audit-logged.",
+        "summary": "Expose 2 read-only tool(s) through `legacy2mcp generate`. Agents can look things up but change nothing; every call is schema-validated and audit-logged.",
         "effort": "S",
-        "effort_days": 2,
+        "effort_days": 3,
         "risk": "read_only",
         "tool_flows": [
-          "get-order"
+          "get-order",
+          "read-orders-by-cursor"
         ],
         "prerequisites": [
           "Review each tool's description and input schema in the report",

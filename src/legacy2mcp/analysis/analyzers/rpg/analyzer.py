@@ -73,6 +73,7 @@ class _ScopeState:
     decorators: list[str] = field(default_factory=list)
     calls: set[str] = field(default_factory=set)
     call_sites: dict[str, int] = field(default_factory=dict)
+    declared_cursors: set[str] = field(default_factory=set)
     side_effects: list[SideEffect] = field(default_factory=list)
 
     def add_call(self, target: str, line: int) -> None:
@@ -196,14 +197,44 @@ def _record_http_and_ifs_from_sql(sql_body: str, line: int, scope: _ScopeState) 
 
 
 _NON_EXEC_SQL_RE = re.compile(
-    r"^\s*(?:declare\b|whenever\b|include\b|begin\s+declare\s+section\b|end\s+declare\s+section\b|set\s+option\b)",
-    re.IGNORECASE,
+    r"^\s*(?:declare\b|whenever\b|include\b|begin\s+declare\s+section\b|"
+    r"end\s+declare\s+section\b|set\s+option\b|commit\b|rollback\b|"
+    r"get\s+diagnostics\b|set\s+:[a-z_@#$]|values\b.*?\binto\s+:[a-z_@#$])",
+    re.IGNORECASE | re.DOTALL,
+)
+_DECLARE_CURSOR_RE = re.compile(
+    r"^\s*declare\s+([a-z_@#$][a-z0-9_@#$]*)\s+cursor\s+for\s+(.+)$",
+    re.IGNORECASE | re.DOTALL,
+)
+_CURSOR_OP_RE = re.compile(
+    r"^\s*(?:open|fetch|close)\s+([a-z_@#$][a-z0-9_@#$]*)\b", re.IGNORECASE
 )
 
 
 def _record_sql_statement(sql_body: str, line: int, scope: _ScopeState) -> None:
     cleaned = sql_body.strip().rstrip(";").strip()
     if not cleaned:
+        return
+    cursor_decl = _DECLARE_CURSOR_RE.match(cleaned)
+    if cursor_decl:
+        scope.declared_cursors.add(cursor_decl.group(1))
+        select_body = cursor_decl.group(2).strip()
+        effect = sql_effect(select_body)
+        detail = effect[1] if effect else "cursor"
+        scope.add_effect(
+            SideEffect(
+                kind="db",
+                op="read",
+                call="EXEC SQL DECLARE CURSOR",
+                line=line,
+                detail=detail,
+                verb="select",
+            )
+        )
+        return
+    cursor_op = _CURSOR_OP_RE.match(cleaned)
+    if cursor_op and cursor_op.group(1) in scope.declared_cursors:
+        # OPEN/FETCH/CLOSE are part of the SELECT already recorded on DECLARE.
         return
     http_found = _record_http_and_ifs_from_sql(cleaned, line, scope)
     effect = sql_effect(cleaned)
