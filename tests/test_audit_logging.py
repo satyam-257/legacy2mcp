@@ -334,6 +334,37 @@ class _FakeSapFactory:
 # ------------------------------------------------------------------------ builders
 
 
+def _build_apple_health(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stack: ExitStack
+) -> AuditFixture:
+    content = "AUDIT-HEALTH-RECORD-VALUE"
+    export = tmp_path / "export.xml"
+    export.write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<HealthData locale="en_US">\n'
+        ' <Record type="HKQuantityTypeIdentifierStepCount" sourceName="iPhone"'
+        ' unit="count" startDate="2024-01-15 07:00:00 +0700"'
+        ' endDate="2024-01-15 08:00:00 +0700" value="' + content + '"/>\n'
+        "</HealthData>\n",
+        encoding="utf-8",
+    )
+
+    def before_failure(app: Legacy2McpApp) -> None:
+        export.unlink()
+
+    return AuditFixture(
+        adapter_id="health",
+        adapter_type="apple_health",
+        config={"path": str(export)},
+        tool="health_records",
+        success_args={"type": "HKQuantityTypeIdentifierStepCount"},
+        invalid_args={"type": "HKQuantityTypeIdentifierStepCount", "unknown": 1},
+        failure_args={"type": "HKQuantityTypeIdentifierStepCount"},
+        not_logged=(content,),
+        before_failure=before_failure,
+    )
+
+
 def _build_cassandra(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stack: ExitStack
 ) -> AuditFixture:
@@ -1692,6 +1723,7 @@ def _build_tn5250(
 
 
 CASES = [
+    AuditCase("apple_health", _build_apple_health),
     AuditCase("cassandra", _build_cassandra),
     AuditCase("com", _build_com),
     AuditCase("corba", _build_corba),

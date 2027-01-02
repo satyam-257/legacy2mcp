@@ -132,7 +132,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [0.18.0] - 2027-01-01
 
-### Added- **Documents adapter (`type: documents`)** (#520). A folder of Word
+### Added
+- **Documents adapter (`type: documents`)** (#520). A folder of Word
   (`.docx`), Markdown (`.md`) and text (`.txt`) files, or one file, becomes
   read-only list/read/search tools. Word headings, tables and lists are kept
   in document order; only names the list tool returns are readable, paths

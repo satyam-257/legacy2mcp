@@ -217,23 +217,50 @@ def _record_sql_statement(sql_body: str, line: int, scope: _ScopeState) -> None:
         return
     cursor_decl = _DECLARE_CURSOR_RE.match(cleaned)
     if cursor_decl:
-        scope.declared_cursors.add(cursor_decl.group(1))
+        scope.declared_cursors.add(cursor_decl.group(1).upper())
         select_body = cursor_decl.group(2).strip()
+        http_found = _record_http_and_ifs_from_sql(select_body, line, scope)
         effect = sql_effect(select_body)
-        detail = effect[1] if effect else "cursor"
-        scope.add_effect(
-            SideEffect(
-                kind="db",
-                op="read",
-                call="EXEC SQL DECLARE CURSOR",
-                line=line,
-                detail=detail,
-                verb="select",
+        if not re.match(r"^\s*select\b", select_body, re.IGNORECASE):
+            # DECLARE ... CURSOR FOR S1 binds a prepared statement: unknown,
+            # like the dynamic SQL it executes.
+            scope.add_effect(
+                SideEffect(
+                    kind="db",
+                    op="unknown",
+                    call="EXEC SQL DECLARE CURSOR",
+                    line=line,
+                    detail=cursor_decl.group(1),
+                    verb="declare",
+                )
             )
-        )
+        elif effect is not None and effect[0] != "read":
+            op, detail, verb = effect
+            scope.add_effect(
+                SideEffect(
+                    kind="db",
+                    op=op,
+                    call=f"EXEC SQL {verb}",
+                    line=line,
+                    detail=detail,
+                    verb=verb.lower(),
+                )
+            )
+        elif not http_found:
+            detail = effect[1] if effect else "cursor"
+            scope.add_effect(
+                SideEffect(
+                    kind="db",
+                    op="read",
+                    call="EXEC SQL DECLARE CURSOR",
+                    line=line,
+                    detail=detail,
+                    verb="select",
+                )
+            )
         return
     cursor_op = _CURSOR_OP_RE.match(cleaned)
-    if cursor_op and cursor_op.group(1) in scope.declared_cursors:
+    if cursor_op and cursor_op.group(1).upper() in scope.declared_cursors:
         # OPEN/FETCH/CLOSE are part of the SELECT already recorded on DECLARE.
         return
     http_found = _record_http_and_ifs_from_sql(cleaned, line, scope)

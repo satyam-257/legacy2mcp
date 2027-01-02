@@ -213,3 +213,51 @@ end-proc;
         for e in analysis.modules[0].functions[0].side_effects
     ]
     assert effects == [("db", "read", "ORDERS")]
+
+
+def test_cursor_names_are_case_insensitive_and_prepared_cursor_is_unknown(tmp_path):
+    (tmp_path / "case.sqlrpgle").write_text(
+        """**free
+dcl-proc CaseCursor export;
+  dcl-pi *n;
+  end-pi;
+  exec sql DECLARE C1 CURSOR FOR SELECT * FROM ORDERS;
+  exec sql OPEN c1;
+  exec sql FETCH c1 INTO :x;
+  exec sql CLOSE c1;
+end-proc;
+dcl-proc PreparedCursor export;
+  dcl-pi *n;
+  end-pi;
+  exec sql PREPARE S1 FROM :stmt;
+  exec sql DECLARE C2 CURSOR FOR S1;
+end-proc;
+""",
+        encoding="utf-8",
+    )
+    analysis = run_analysis(tmp_path)
+    by_name = {flow.entry_name: flow for flow in analysis.flows}
+    assert by_name["CaseCursor"].risk == "read_only"
+    assert by_name["PreparedCursor"].risk != "read_only"
+
+
+def test_cursor_query_http_write_is_recorded(tmp_path):
+    (tmp_path / "http_cursor.sqlrpgle").write_text(
+        """**free
+dcl-proc PostViaCursor export;
+  dcl-pi *n;
+  end-pi;
+  exec sql DECLARE C1 CURSOR FOR
+    SELECT QSYS2.HTTP_POST('https://api.example.com/hook', '{}')
+    FROM SYSIBM.SYSDUMMY1;
+  exec sql OPEN C1;
+  exec sql FETCH C1 INTO :resp;
+  exec sql CLOSE C1;
+end-proc;
+""",
+        encoding="utf-8",
+    )
+    analysis = run_analysis(tmp_path)
+    assert analysis.flows[0].risk != "read_only"
+    effects = analysis.modules[0].functions[0].side_effects
+    assert any(e.kind == "http_out" and e.op == "write" for e in effects)
